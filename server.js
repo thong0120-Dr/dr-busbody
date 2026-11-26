@@ -36,7 +36,7 @@ const USE_SUPABASE = Boolean(SUPABASE_URL && SUPABASE_KEY);
 
 try { fs.mkdirSync(DIR, { recursive: true }); } catch (e) {}
 
-let DB = { docs: {}, customers: {}, jobs: {}, users: {}, company: {}, sessions: {}, files: {}, deposits: {} };
+let DB = { docs: {}, customers: {}, jobs: {}, users: {}, company: {}, sessions: {}, files: {}, deposits: {}, parts: {}, stockMoves: {} };
 let isLoaded = false;
 let loadPromise = null;
 
@@ -141,7 +141,7 @@ async function initDB() {
               // ฐานข้อมูลบน Supabase ยังว่างเปล่า แต่มีข้อมูลในเครื่อง นำข้อมูลขึ้น Supabase ให้อัตโนมัติ
               console.log('[Supabase] ฐานข้อมูลว่างเปล่า กำลังอัปโหลดข้อมูลจากในเครื่องขึ้น Supabase...');
               const batch = [];
-              for (const col of ['docs', 'customers', 'jobs', 'users', 'sessions', 'files', 'deposits']) {
+              for (const col of ['docs', 'customers', 'jobs', 'users', 'sessions', 'files', 'deposits', 'parts', 'stockMoves']) {
                 for (const [id, val] of Object.entries(DB[col] || {})) {
                   batch.push({ collection: col, id, data: val, updated_at: new Date().toISOString() });
                 }
@@ -171,6 +171,8 @@ async function initDB() {
         }
       }
       if (!DB.deposits) DB.deposits = {};
+      if (!DB.parts) DB.parts = {};
+      if (!DB.stockMoves) DB.stockMoves = {};
       // ลบรายการของดาวรุ่งทราเวลออกทั้งหมด ไม่ให้มีกลุ่มบริษัทอื่น มีแต่ หจก.ดีอาร์.บัสบอดี้
       for (const [id, dep] of Object.entries(DB.deposits)) {
         const text = `${dep.company || ''} ${dep.inName || ''} ${dep.group || ''} ${dep.name || ''} ${dep.title || ''}`;
@@ -238,7 +240,22 @@ const fail = ip => { fails[ip] = (fails[ip] || []).filter(t => t > Date.now() - 
 
 const admins = () => Object.values(DB.users).filter(u => u.role === 'admin');
 const isAdmin = u => u && u.role === 'admin';
-const COL = { docs: 'docs', customers: 'customers', jobs: 'jobs', files: 'files', deposits: 'deposits' };
+const COL = { docs: 'docs', customers: 'customers', jobs: 'jobs', files: 'files', deposits: 'deposits', parts: 'parts', stockMoves: 'stockMoves' };
+const BRANCHES = { banpong: 'บ้านโป่ง', chiangmai: 'เชียงใหม่' };
+const nextMoveNo = (type, dateStr) => {
+  const pre = type === 'receive' ? 'IN' : type === 'transfer' ? 'TR' : 'ISS';
+  const d = (dateStr && /^\d{4}-\d{2}/.test(dateStr)) ? dateStr : new Date().toISOString().slice(0, 10);
+  const ym = d.slice(2, 4) + d.slice(5, 7);
+  const prefix = `${pre}-${ym}-`;
+  let maxN = 0;
+  for (const mv of Object.values(DB.stockMoves || {})) {
+    if (String(mv.moveNo || '').startsWith(prefix)) {
+      const n = parseInt(mv.moveNo.slice(prefix.length), 10);
+      if (n > maxN) maxN = n;
+    }
+  }
+  return prefix + String(maxN + 1).padStart(3, '0');
+};
 
 async function api(req, res, url) {
   const ip = TRUST_PROXY ? (req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.headers['x-real-ip'] || req.socket.remoteAddress) : req.socket.remoteAddress;
@@ -285,9 +302,189 @@ async function api(req, res, url) {
 
   if (r === 'state' && m === 'GET')
     return json(res, 200, {
-      docs: Object.values(DB.docs), jobs: Object.values(DB.jobs), cust: Object.values(DB.customers), files: Object.values(DB.files || {}), deposits: Object.values(DB.deposits || {}), co: DB.company,
+      docs: Object.values(DB.docs), jobs: Object.values(DB.jobs), cust: Object.values(DB.customers), files: Object.values(DB.files || {}), deposits: Object.values(DB.deposits || {}), parts: Object.values(DB.parts || {}), stockMoves: Object.values(DB.stockMoves || {}), co: DB.company,
       users: isAdmin(u) ? Object.values(DB.users).map(pub) : []
     });
+
+  if (r === 'stock' && m === 'POST') {
+    const act = parts[2];
+    const b = await body(req);
+
+    if (act === 'move') {
+      const type = b.type;
+      if (!['receive', 'issue', 'transfer'].includes(type)) return json(res, 400, { error: 'ประเภทรายการไม่ถูกต้อง' });
+      const fromB = b.fromBranch, toB = b.toBranch;
+      if ((type === 'issue' || type === 'transfer') && !BRANCHES[fromB]) return json(res, 400, { error: 'กรุณาระบุสาขาต้นทาง' });
+      if ((type === 'receive' || type === 'transfer') && !BRANCHES[toB]) return json(res, 400, { error: 'กรุณาระบุสาขาปลายทาง' });
+      if (type === 'transfer' && fromB === toB) return json(res, 400, { error: 'สาขาต้นทางและปลายทางต้องไม่ซ้ำกัน' });
+      const requester = String(b.requester || '').trim();
+      if (type === 'issue' && !requester) return json(res, 400, { error: 'กรุณาระบุชื่อผู้เบิก' });
+      const jobId = type === 'issue' && b.jobId ? String(b.jobId) : '';
+      const job = jobId ? DB.jobs[jobId] : null;
+      if (jobId && !job) return json(res, 404, { error: 'ไม่พบงานซ่อมที่เลือก' });
+
+      const rawItems = Array.isArray(b.items) ? b.items : [];
+      if (!rawItems.length) return json(res, 400, { error: 'กรุณาเพิ่มรายการอะไหล่อย่างน้อย 1 รายการ' });
+      const normItems = [];
+      const needByPart = {};
+      for (const it of rawItems) {
+        const pid = String(it.partId || '');
+        const qty = Number(it.qty);
+        const p = DB.parts[pid];
+        if (!p) return json(res, 404, { error: 'ไม่พบรหัสอะไหล่ในระบบ' });
+        if (!Number.isFinite(qty) || qty <= 0) return json(res, 400, { error: `จำนวนของ "${p.name}" ต้องมากกว่า 0` });
+        needByPart[pid] = (needByPart[pid] || 0) + qty;
+        const ucIn = Number(it.unitCost);
+        const unitCost = type === 'receive' ? (Number.isFinite(ucIn) && ucIn > 0 ? ucIn : (Number(p.cost) || 0)) : (Number(p.cost) || 0);
+        normItems.push({ partId: pid, code: p.code || '', name: p.name, unit: p.unit || 'ชิ้น', qty, unitCost });
+      }
+
+      if (type === 'issue' || type === 'transfer') {
+        for (const [pid, need] of Object.entries(needByPart)) {
+          const p = DB.parts[pid];
+          const avail = Number((p.stock && p.stock[fromB]) || 0);
+          if (avail < need) {
+            return json(res, 400, { error: `สต๊อกสาขา${BRANCHES[fromB]} ไม่พอสำหรับ "${p.name}" (คงเหลือ ${avail} ${p.unit || ''}, ต้องการ ${need})` });
+          }
+        }
+      }
+
+      const moveDate = (b.date && /^\d{4}-\d{2}-\d{2}$/.test(b.date)) ? b.date : new Date().toISOString().slice(0, 10);
+      const moveId = uid();
+      const moveNo = nextMoveNo(type, moveDate);
+      const nowIso = new Date().toISOString();
+      const move = {
+        id: moveId,
+        moveNo,
+        type,
+        date: moveDate,
+        fromBranch: type === 'receive' ? '' : fromB,
+        toBranch: type === 'issue' ? '' : toB,
+        requester,
+        supplier: type === 'receive' ? String(b.supplier || '').trim() : '',
+        billNo: String(b.billNo || '').trim(),
+        jobId: job ? job.id : '',
+        jobNo: job ? (job.no || '') : '',
+        plate: job ? (job.plate || '') : '',
+        note: String(b.note || '').trim(),
+        status: type === 'transfer' ? 'in_transit' : 'completed',
+        by: u.name,
+        items: normItems,
+        createdAt: nowIso
+      };
+
+      const changedParts = new Set();
+      for (const it of normItems) {
+        const p = DB.parts[it.partId];
+        p.stock = { banpong: Number((p.stock && p.stock.banpong) || 0), chiangmai: Number((p.stock && p.stock.chiangmai) || 0) };
+        if (type === 'receive') {
+          p.stock[toB] = +(p.stock[toB] + it.qty).toFixed(4);
+          if (it.unitCost > 0) p.cost = it.unitCost;
+        } else {
+          p.stock[fromB] = +(p.stock[fromB] - it.qty).toFixed(4);
+        }
+        p.updatedAt = nowIso;
+        changedParts.add(p.id);
+      }
+
+      if (type === 'issue' && job) {
+        job.exp = Array.isArray(job.exp) ? job.exp : [];
+        for (const it of normItems) {
+          const amt = +(it.qty * it.unitCost).toFixed(2);
+          job.exp.push({
+            id: uid(),
+            moveId,
+            d: moveDate,
+            k: 'อะไหล่',
+            s: `สต๊อก${BRANCHES[fromB]} (ผู้เบิก: ${requester})`,
+            b: moveNo,
+            t: `${it.name} x ${it.qty} ${it.unit}`,
+            a: amt
+          });
+        }
+        DB.jobs[job.id] = job;
+        persist('jobs', job.id, job);
+      }
+
+      DB.stockMoves[moveId] = move;
+      for (const pid of changedParts) persist('parts', pid, DB.parts[pid]);
+      persist('stockMoves', moveId, move);
+      return json(res, 200, { ok: true, move });
+    }
+
+    if (act === 'confirm') {
+      const move = DB.stockMoves[String(b.moveId || '')];
+      if (!move) return json(res, 404, { error: 'ไม่พบใบโอนย้ายนี้' });
+      if (move.type !== 'transfer') return json(res, 400, { error: 'รายการนี้ไม่ใช่ใบโอนย้ายระหว่างสาขา' });
+      if (move.status !== 'in_transit') return json(res, 400, { error: 'ใบโอนย้ายนี้ถูกดำเนินการไปแล้ว' });
+      const nowIso = new Date().toISOString();
+      const changedParts = new Set();
+      for (const it of (move.items || [])) {
+        const p = DB.parts[it.partId];
+        if (!p) continue;
+        p.stock = { banpong: Number((p.stock && p.stock.banpong) || 0), chiangmai: Number((p.stock && p.stock.chiangmai) || 0) };
+        p.stock[move.toBranch] = +(p.stock[move.toBranch] + Number(it.qty || 0)).toFixed(4);
+        p.updatedAt = nowIso;
+        changedParts.add(p.id);
+      }
+      move.status = 'completed';
+      move.confirmedBy = String(b.receiver || u.name).trim() || u.name;
+      move.confirmedAt = nowIso;
+      for (const pid of changedParts) persist('parts', pid, DB.parts[pid]);
+      persist('stockMoves', move.id, move);
+      return json(res, 200, { ok: true, move });
+    }
+
+    if (act === 'cancel') {
+      const move = DB.stockMoves[String(b.moveId || '')];
+      if (!move) return json(res, 404, { error: 'ไม่พบรายการสต๊อกนี้' });
+      if (move.status === 'cancelled') return json(res, 400, { error: 'รายการนี้ถูกยกเลิกไปแล้ว' });
+      if (!(move.type === 'transfer' && move.status === 'in_transit') && !isAdmin(u)) {
+        return json(res, 403, { error: 'เฉพาะแอดมินที่สามารถยกเลิกรายการที่เสร็จสิ้นแล้ว' });
+      }
+      const needRestoreToBranch = move.type === 'receive' || (move.type === 'transfer' && move.status === 'completed');
+      if (needRestoreToBranch) {
+        const agg = {};
+        for (const it of (move.items || [])) agg[it.partId] = (agg[it.partId] || 0) + Number(it.qty || 0);
+        for (const [pid, qty] of Object.entries(agg)) {
+          const p = DB.parts[pid];
+          const avail = Number((p && p.stock && p.stock[move.toBranch]) || 0);
+          if (avail < qty) return json(res, 400, { error: `ไม่สามารถยกเลิกได้ เนื่องจากสต๊อกสาขา${BRANCHES[move.toBranch]} คงเหลือไม่พอ (${p ? p.name : pid})` });
+        }
+      }
+      const nowIso = new Date().toISOString();
+      const changedParts = new Set();
+      for (const it of (move.items || [])) {
+        const p = DB.parts[it.partId];
+        if (!p) continue;
+        p.stock = { banpong: Number((p.stock && p.stock.banpong) || 0), chiangmai: Number((p.stock && p.stock.chiangmai) || 0) };
+        const qn = Number(it.qty || 0);
+        if (move.type === 'receive') {
+          p.stock[move.toBranch] = +(p.stock[move.toBranch] - qn).toFixed(4);
+        } else if (move.type === 'issue') {
+          p.stock[move.fromBranch] = +(p.stock[move.fromBranch] + qn).toFixed(4);
+        } else if (move.type === 'transfer') {
+          if (move.status === 'completed') p.stock[move.toBranch] = +(p.stock[move.toBranch] - qn).toFixed(4);
+          p.stock[move.fromBranch] = +(p.stock[move.fromBranch] + qn).toFixed(4);
+        }
+        p.updatedAt = nowIso;
+        changedParts.add(p.id);
+      }
+      if (move.type === 'issue' && move.jobId && DB.jobs[move.jobId]) {
+        const job = DB.jobs[move.jobId];
+        job.exp = (job.exp || []).filter(e => e.moveId !== move.id);
+        persist('jobs', job.id, job);
+      }
+      move.status = 'cancelled';
+      move.cancelledBy = u.name;
+      move.cancelledAt = nowIso;
+      move.cancelReason = String(b.reason || '').trim();
+      for (const pid of changedParts) persist('parts', pid, DB.parts[pid]);
+      persist('stockMoves', move.id, move);
+      return json(res, 200, { ok: true, move });
+    }
+    return json(res, 404, { error: 'unknown stock action' });
+  }
 
   if (COL[r] && id) {
     const c = DB[COL[r]];
