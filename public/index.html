@@ -583,7 +583,7 @@ function vDash(){
     <div class="legend"><span><u style="background:var(--brand2)"></u>เสนอราคา</span><span><u style="background:var(--brand)"></u>วางบิล</span><span><u style="background:var(--ok)"></u>รับเงิน</span></div></div>
    <div class="card"><h3>ต้องติดตาม</h3>${od.length?od.slice(0,5).map(d=>`<div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)"><span>${esc(d.cname)}<br><small class="sub">${esc(d.no)} · ครบ ${fd(d.due)}</small></span><b>฿${money(calc(d).tot)}</b></div>`).join(''):'<div class="empty">ไม่มีใบวางบิลเกินกำหนด 🎉</div>'}</div>
   </div>
-  <div class="card" style="margin-top:14px"><h3>กำไรต่อคัน — งานซ่อมล่าสุด</h3>${jobTable([...S.jobs].sort((x,y)=>(y.recv||'').localeCompare(x.recv||'')).slice(0,5))}</div>
+  <div class="card" style="margin-top:14px"><h3>กำไรต่อคัน — งานซ่อมล่าสุด</h3>${jobTable([...S.jobs].sort((x,y)=>(y.no||'').localeCompare(x.no||'',undefined,{numeric:true})).slice(0,5).sort(cmpJobNo))}</div>
   <div class="card" style="margin-top:14px"><h3>เอกสารล่าสุด</h3>${docTable(recent)}</div>`;
 }
 
@@ -704,7 +704,7 @@ function edit(type,id){
    <div><label>อ้างอิง</label><input id="e_ref" value="${esc(cur.ref||'')}" placeholder="เช่น รุ่นตัวถัง / ทะเบียน"></div>
    <div class="w4"><label>ที่อยู่</label><input id="e_ca" value="${esc(cur.caddr)}"></div>
    <div class="w2"><label>${({quote:'ผู้เสนอราคา',bill:'ผู้วางบิล',receipt:'ผู้รับเงิน',delivery:'ผู้ส่งมอบ'})[cur.type]} (ชื่อที่แสดงใต้ช่องลงนาม)</label><input id="e_sg" value="${esc(cur.signer||'')}"></div>
-   <div class="w2"><label>งานซ่อม / รถ (ผูกรายได้เข้ากับคันนี้)</label><select id="e_job" onchange="pickJob(this.value)"><option value="">— ไม่ผูกกับงาน —</option>${S.jobs.map(j=>`<option value="${j.id}" ${cur.jobId===j.id?'selected':''}>${esc(j.plate||'ไม่มีทะเบียน')} · ${esc(j.model||'')} · ${esc(j.cname||'')} (${esc(j.no)})</option>`).join('')}</select></div>
+   <div class="w2"><label>งานซ่อม / รถ (ผูกรายได้เข้ากับคันนี้)</label><select id="e_job" onchange="pickJob(this.value)"><option value="">— ไม่ผูกกับงาน —</option>${[...S.jobs].sort(cmpJobNo).map(j=>`<option value="${j.id}" ${cur.jobId===j.id?'selected':''}>${esc(j.plate||'ไม่มีทะเบียน')} · ${esc(j.model||'')} · ${esc(j.cname||'')} (${esc(j.no)})</option>`).join('')}</select></div>
   </div>
   <div class="it-wrap" style="margin-top:16px">
     <div class="it-head pc-only">
@@ -866,6 +866,7 @@ function jobMonths(){
 }
 const inP=j=>{const d=j.recv||'';return jp==='all'||(jp==='month'&&d.slice(0,7)===jMonth)||(jp==='year'&&d.slice(0,4)===jYear)};
 const jobMatchQ=j=>!q||((j.no||'')+(j.plate||'')+(j.model||'')+(j.cname||'')).toLowerCase().includes(q.toLowerCase());
+const cmpJobNo=(a,b)=>(a.no||'').localeCompare(b.no||'',undefined,{numeric:true})||(a.recv||'').localeCompare(b.recv||'');
 function nextJobNo(){const ym=today().slice(2,4)+today().slice(5,7);const n=S.jobs.filter(j=>(j.no||'').startsWith('JB-'+ym)).length+1;return 'JB-'+ym+'-'+String(n).padStart(3,'0')}
 function jobIncome(j){
   const items=jobDocs(j).filter(d=>d.type!=='delivery').map(d=>{
@@ -883,7 +884,7 @@ const jobCost=j=>(j.exp||[]).reduce((s,e)=>s+(+e.a||0),0);
 const expBy=(j,k)=>(j.exp||[]).filter(e=>e.k===k).reduce((s,e)=>s+(+e.a||0),0);
 function jobStat(j){const i=jobIncome(j),c=jobCost(j);return{inc:i.income,cost:c,profit:i.income-c,auto:i.auto,manual:i.manual,items:i.items}}
 const pc=s=>s.profit<0?'var(--bad)':'var(--ok)';
-function jobList(){return S.jobs.filter(j=>inP(j)&&jobMatchQ(j)).sort((x,y)=>(y.recv||'').localeCompare(x.recv||'')||(y.no||'').localeCompare(x.no||''))}
+function jobList(){return S.jobs.filter(j=>inP(j)&&jobMatchQ(j)).sort(cmpJobNo)}
 function jobSummaryGroups(mode){
   const matched=(S.jobs||[]).filter(jobMatchQ);
   const buckets=new Map();
@@ -1562,7 +1563,7 @@ function openStockMove(type,opt){
   };
   const title=type==='receive'?'📥 รับอะไหล่เข้าสต๊อก':type==='issue'?'🔧 เบิกอะไหล่ซ่อม / ผูกทะเบียนรถ':'🚚 โอนย้ายอะไหล่ข้ามสาขา (2 ขั้นตอน)';
   const reqOpts=requesterNames().map(n=>`<option value="${esc(n)}">`).join('');
-  const jobsSorted=[...(S.jobs||[])].sort((a,b)=>(b.recv||'').localeCompare(a.recv||'')||(b.no||'').localeCompare(a.no||''));
+  const jobsSorted=[...(S.jobs||[])].sort(cmpJobNo);
   let topFields='';
   if(type==='receive'){
     topFields=`<div><label>รับเข้าสาขา *</label><select id="sm_to" onchange="curMove.toBranch=this.value;stkMoveRows()">${Object.keys(STK_B).map(k=>`<option value="${k}" ${curMove.toBranch===k?'selected':''}>สาขา${STK_B[k]}</option>`).join('')}</select></div>
