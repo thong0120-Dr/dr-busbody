@@ -399,6 +399,7 @@ async function api(req, res, url) {
             s: `สต๊อก${BRANCHES[fromB]} (ผู้เบิก: ${requester})`,
             b: moveNo,
             t: `${it.name} x ${it.qty} ${it.unit}`,
+            q: it.qty,
             a: amt
           });
         }
