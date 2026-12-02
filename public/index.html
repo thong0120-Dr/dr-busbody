@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>DR Bus Body · ใบเสนอราคา & ใบวางบิล</title>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#F4F7FE;--card:#FFFFFF;--modal-bg:#FFFFFF;--input-bg:#FFFFFF;--ink:#0F172A;--mute:#64748B;--line:#E2E8F0;--brand:#1E3A8A;--brand-light:#1D4ED8;--brand2:#F26444;--accent:#F26444;--soft:#EFF6FF;--soft-coral:#FFF1EE;--bad:#EF4444;--ok:#10B981;--warn:#F59E0B;--sh:0 4px 12px rgba(15,23,42,0.05);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
@@ -67,7 +67,59 @@ body.modal-open .bn,body:has(.mask.open) .bn,body:has(.m-drawer.open) .bn{displa
 .modal-acts .btn.p:hover{background:#ea580c!important;border-color:#ea580c!important}
 .empty{padding:30px;text-align:center;color:var(--mute)}
 #pa{display:none}
-#login{display:none;min-height:100vh;min-height:100dvh;place-items:center;padding:20px}.lg{width:100%;max-width:380px;text-align:center}.lg img{width:90px;margin-bottom:6px}.lg h1{margin:6px 0 4px}.lg input{margin-bottom:10px}.err{color:var(--bad);font-size:13px;min-height:20px;margin-bottom:6px}#who{padding:8px 4px;font-size:13px}.wn{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:100%}
+#login{display:none;min-height:100vh;min-height:100dvh;width:100%;background:#FFFFFF;overflow-x:hidden}
+.lg-shell{display:grid;grid-template-columns:1.15fr 0.85fr;min-height:100vh;min-height:100dvh;width:100%}
+.lg-hero{position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:40px 44px;background:radial-gradient(circle at 18% 20%,rgba(59,130,246,0.28),transparent 46%),radial-gradient(circle at 82% 80%,rgba(242,100,68,0.22),transparent 48%),linear-gradient(145deg,#0B132B 0%,#1E3A8A 55%,#1D4ED8 100%);color:#FFFFFF;overflow:hidden}
+.lg-hero-inner{width:100%;max-width:640px;display:flex;flex-direction:column;gap:22px;position:relative;z-index:2}
+.lg-brand{display:flex;align-items:center;gap:14px}
+.lg-brand-logo{width:54px;height:54px;border-radius:14px;background:#FFFFFF;padding:5px;object-fit:contain;box-shadow:0 8px 24px rgba(15,23,42,0.25);flex-shrink:0}
+.lg-brand-title{font-size:24px;font-weight:800;letter-spacing:0.6px;line-height:1.15;color:#FFFFFF}
+.lg-brand-sub{font-size:13.5px;color:rgba(219,234,254,0.88);margin-top:3px;font-weight:500}
+.lg-vid-card{position:relative;width:100%;aspect-ratio:16/9;border-radius:20px;overflow:hidden;background:linear-gradient(135deg,#0F172A 0%,#1E293B 100%);box-shadow:0 24px 60px rgba(2,6,23,0.5),0 0 42px rgba(59,130,246,0.25),inset 0 0 0 1px rgba(255,255,255,0.16)}
+.lg-vid-fallback{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:radial-gradient(circle at center,rgba(30,58,138,0.45),#0F172A);color:rgba(255,255,255,0.7);pointer-events:none}
+.lg-vid-fallback img{width:84px;height:auto;opacity:0.45;filter:brightness(1.2)}
+.lg-vid-card video{position:relative;z-index:2;width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.lg-hero-foot{font-size:13px;color:rgba(219,234,254,0.8);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.lg-main{display:flex;align-items:center;justify-content:center;padding:32px 24px;background:#F8FAFC}
+.lg-card{width:100%;max-width:420px;background:#FFFFFF;border:1px solid var(--line);border-radius:22px;padding:34px 30px;box-shadow:0 16px 40px rgba(15,23,42,0.06)}
+.lg-head{margin-bottom:22px}
+.lg-head h1{font-size:24px;font-weight:800;margin:0 0 6px;color:var(--ink)}
+.lg-head .sub{font-size:13.5px;color:var(--mute)}
+.lg-alert{display:none;align-items:flex-start;gap:10px;padding:11px 14px;border-radius:12px;margin-bottom:16px;font-size:13px;line-height:1.45;border:1px solid transparent}
+.lg-alert.show{display:flex}
+.lg-alert.err{background:#FEF2F2;border-color:#FECACA;color:#B91C1C}
+.lg-alert.warn{background:#FFFBEB;border-color:#FDE68A;color:#92400E}
+.lg-alert-ico{font-size:17px;line-height:1.2;flex-shrink:0}
+.lg-field{margin-bottom:14px;text-align:left}
+.lg-field label{font-size:13px;font-weight:600;color:var(--ink);margin-bottom:6px;display:block}
+.lg-inp-wrap{position:relative;display:flex;align-items:center}
+.lg-inp-ico{position:absolute;left:13px;color:var(--mute);display:grid;place-items:center;pointer-events:none;width:18px;height:18px}
+.lg-inp-wrap input{padding:11px 14px 11px 40px!important;border-radius:12px!important;font-size:15px!important;border:1.5px solid #CBD5E1!important;background:#FFFFFF!important;transition:border-color .15s ease,box-shadow .15s ease}
+.lg-inp-wrap input.has-eye{padding-right:44px!important}
+.lg-inp-wrap input:focus{outline:none!important;border-color:var(--brand-light)!important;box-shadow:0 0 0 3px rgba(29,78,216,0.14)!important}
+.lg-eye{all:unset;position:absolute;right:8px;width:32px;height:32px;display:grid;place-items:center;border-radius:8px;cursor:pointer;color:var(--mute);transition:background .15s ease,color .15s ease}
+.lg-eye:hover{background:var(--bg);color:var(--ink)}
+.lg-submit{width:100%;padding:12px 16px!important;font-size:15.5px!important;font-weight:700!important;border-radius:12px!important;display:inline-flex;align-items:center;justify-content:center;gap:8px;margin-top:6px;box-shadow:0 6px 18px rgba(30,58,138,0.22)}
+.lg-submit:disabled{opacity:0.75;cursor:not-allowed}
+.lg-spin{width:17px;height:17px;border:2.5px solid rgba(255,255,255,0.35);border-top-color:#FFFFFF;border-radius:50%;animation:lgSpin .7s linear infinite;display:none}
+.lg-submit.loading .lg-spin{display:inline-block}
+@keyframes lgSpin{to{transform:rotate(360deg)}}
+@media (max-width:1023px){
+  .lg-shell{display:flex;flex-direction:column;background:#F8FAFC;min-height:100vh;min-height:100dvh}
+  .lg-hero{padding:14px 14px 10px;background:#F8FAFC;color:var(--ink)}
+  .lg-hero-inner{max-width:460px;gap:10px}
+  .lg-brand{justify-content:center;gap:10px}
+  .lg-brand-logo{width:38px;height:38px;border-radius:10px;box-shadow:0 4px 12px rgba(15,23,42,0.1)}
+  .lg-brand-title{font-size:18px;color:var(--brand)}
+  .lg-brand-sub{font-size:11.5px;color:var(--mute);margin-top:1px}
+  .lg-vid-card{aspect-ratio:auto;height:165px;border-radius:16px;box-shadow:0 10px 26px rgba(15,23,42,0.16)}
+  .lg-hero-foot{display:none}
+  .lg-main{flex:1;align-items:flex-start;padding:8px 14px 28px}
+  .lg-card{max-width:460px;padding:22px 18px;border-radius:18px;box-shadow:0 8px 24px rgba(15,23,42,0.06)}
+  .lg-head{margin-bottom:14px}
+  .lg-head h1{font-size:20px}
+}
+#who{padding:8px 4px;font-size:13px}.wn{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:100%}
 .dash-acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .dep-banner{background:#FFF7F5;border:1.5px solid #FCA5A5;border-radius:14px;padding:14px 18px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;box-shadow:0 4px 14px rgba(242,100,68,0.12);width:100%;min-width:0}
 .dep-banner-main{display:flex;align-items:center;gap:12px;flex:1;min-width:0}
@@ -187,6 +239,7 @@ body.view-mobile aside{display:none!important}
 body.view-mobile .app{grid-template-columns:minmax(0,1fr)!important;width:100%!important;max-width:600px;margin:0 auto;box-shadow:0 0 30px rgba(15,23,42,0.08)}
 body.view-mobile .m-header{display:flex!important}
 body.view-mobile .bn{display:flex!important;max-width:600px;left:50%!important;transform:translateX(-50%)}
+body.is-login #mHeader,body.is-login .m-header,body.is-login.view-mobile .m-header,body.is-login #bn,body.is-login .bn,body.is-login.view-mobile .bn,body.is-login .app{display:none!important}
 body.view-mobile .pc-only{display:none!important}
 body.view-mobile .mobile-only{display:flex!important}
 body.view-mobile main{width:100%!important;min-width:0!important;padding:12px 12px 84px!important}
@@ -255,7 +308,7 @@ body.view-mobile #modalAlert .modal-acts .btn{width:auto!important;flex:1!import
 #pa table td,#pa table th,.pa-prev table td,.pa-prev table th{border:1px solid var(--c2);padding:6px 8px;color:#000}#pa th,.pa-prev th{background:var(--c3,#e3eef8);-webkit-print-color-adjust:exact;print-color-adjust:exact}
 </style>
 </head>
-<body>
+<body class="is-login">
 <header class="m-header no-print" id="mHeader">
   <div style="display:flex;align-items:center;gap:10px">
     <button class="m-btn-icon" onclick="openDrawer()" aria-label="เมนู" title="เมนู">☰</button>
@@ -372,27 +425,92 @@ function renderDrawer(){
   </div>`;
 }
 
-/* ---------- storage ---------- */
-async function api(m,u,b){
+/* ---------- session timeout & storage ---------- */
+const SESS_IDLE_MS=60*60*1000;
+const SESS_ABS_MS=8*60*60*1000;
+let sessState={lastActive:0,absExp:0,lastPing:0};
+let loginAlert=null,loginBusy=false,sessInit=false;
+
+function applySessionMeta(meta){
+  if(!meta)return;
+  sessState.lastActive=meta.lastActive||Date.now();
+  sessState.absExp=meta.absExp||(Date.now()+SESS_ABS_MS);
+}
+function clearAppState(){
+  me=null;tab='dash';last='';
+  sessState={lastActive:0,absExp:0,lastPing:0};
+  S.docs=[];S.cust=[];S.users=[];S.jobs=[];S.files=[];S.deposits=[];S.parts=[];S.stockMoves=[];
+  try{closeM();close2();closeAlert();closeDrawer();}catch(e){}
+}
+function handleSessionExpired(reason,customMsg){
+  if(!me&&loginAlert&&loginAlert.reason===reason)return;
+  api('POST','/api/logout',undefined,{bg:true}).catch(()=>{});
+  clearAppState();
+  const isAbs=reason==='absolute';
+  loginAlert={
+    type:'warn',
+    reason,
+    msg:customMsg||(isAbs
+      ?'เซสชันหมดอายุครบระยะเวลาสูงสุด 8 ชั่วโมงแล้ว กรุณาเข้าสู่ระบบใหม่อีกครั้ง'
+      :'เซสชันหมดอายุเนื่องจากไม่มีการเคลื่อนไหวเกิน 60 นาที กรุณาเข้าสู่ระบบใหม่')
+  };
+  render();
+}
+function recordUserActivity(){
+  if(!me)return;
+  const now=Date.now();
+  if(sessState.absExp&&now>=sessState.absExp){handleSessionExpired('absolute');return}
+  sessState.lastActive=now;
+  if(now-sessState.lastPing>=60000){
+    sessState.lastPing=now;
+    api('POST','/api/session/ping',{},{bg:true}).then(j=>{if(j&&j.session)applySessionMeta(j.session)}).catch(()=>{});
+  }
+}
+function checkSessionTimeout(){
+  if(!me)return;
+  const now=Date.now();
+  if(sessState.absExp&&now>=sessState.absExp){handleSessionExpired('absolute');return}
+  if(sessState.lastActive&&(now-sessState.lastActive)>=SESS_IDLE_MS){handleSessionExpired('idle');return}
+}
+
+async function api(m,u,b,opt){
   const r=await fetch(u,{method:m,headers:{'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined,credentials:'same-origin'});
   let j={};try{j=await r.json()}catch(e){}
-  if(r.status===401&&me&&!u.includes('login')){me=null;render()}
+  if(r.status===401&&!u.includes('login')&&!u.includes('setup')){
+    if(me||j.reason)handleSessionExpired(j.reason||'idle',j.reason?j.error:undefined);
+  }else if(r.ok&&me&&!(opt&&opt.bg)){
+    sessState.lastActive=Date.now();
+  }
   if(!r.ok)throw new Error(j.error||'error');
   return j;
 }
 async function init(){
   applyViewMode();
   window.addEventListener('resize',applyViewMode);
+  if(!sessInit){
+    sessInit=true;
+    ['mousemove','mousedown','keydown','touchstart','scroll','click'].forEach(ev=>{
+      window.addEventListener(ev,recordUserActivity,{passive:true});
+    });
+    setInterval(checkSessionTimeout,5000);
+  }
   $('#sync').textContent='🖥️ เก็บข้อมูลบนเซิร์ฟเวอร์';
-  try{const st=await api('GET','/api/status');needSetup=st.setup;me=st.me||null}catch(e){}
-  loaded=true;
-  if(me)await pull();
-  render();
-  setInterval(()=>{if(me&&!$('#mask').classList.contains('open')&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))pull()},15000);
-}
-async function pull(){
   try{
-    const j=await api('GET','/api/state'),k=JSON.stringify(j);
+    const st=await api('GET','/api/status',undefined,{bg:true});
+    needSetup=st.setup;me=st.me||null;
+    if(st.session)applySessionMeta(st.session);
+    else if(!me&&st.expiredReason)handleSessionExpired(st.expiredReason);
+  }catch(e){}
+  loaded=true;
+  if(me)await pull(true);
+  render();
+  setInterval(()=>{if(me&&!$('#mask').classList.contains('open')&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))pull(true)},15000);
+}
+async function pull(isBg){
+  try{
+    const j=await api('GET',isBg?'/api/state?bg=1':'/api/state',undefined,{bg:Boolean(isBg)});
+    if(j.session&&!isBg)applySessionMeta(j.session);
+    const k=JSON.stringify({docs:j.docs,jobs:j.jobs,cust:j.cust,files:j.files,deposits:j.deposits,parts:j.parts,stockMoves:j.stockMoves,co:j.co,users:j.users});
     if(k===last)return;last=k;
     const rawDeps=j.deposits||[];
     S.deposits=rawDeps.filter(d=>{
@@ -444,31 +562,146 @@ function nextNo(type){
 
 /* ---------- views ---------- */
 const isAdmin=()=>me&&me.role==='admin';
-async function logout(){try{await api('POST','/api/logout')}catch(e){}me=null;tab='dash';last='';S.docs=[];S.cust=[];S.users=[];S.jobs=[];S.files=[];S.deposits=[];S.parts=[];S.stockMoves=[];render()}
+async function logout(){try{await api('POST','/api/logout',undefined,{bg:true})}catch(e){}loginAlert=null;clearAppState();render()}
+function togglePwVis(){
+  const p=$('#l_p'),btn=$('#pwEyeBtn');if(!p||!btn)return;
+  const show=p.type==='password';
+  p.type=show?'text':'password';
+  btn.setAttribute('aria-label',show?'ซ่อนรหัสผ่าน':'แสดงรหัสผ่าน');
+  btn.innerHTML=show
+    ?'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>'
+    :'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+}
+function showLoginAlert(type,msg){
+  loginAlert=msg?{type:type||'err',msg}:null;
+  const al=$('#loginAlert');
+  if(!al)return;
+  if(!msg){al.className='lg-alert';al.innerHTML='';return}
+  al.className='lg-alert show '+(type==='warn'?'warn':'err');
+  al.innerHTML=`<span class="lg-alert-ico">${type==='warn'?'⏱️':'⚠️'}</span><span>${esc(msg)}</span>`;
+}
+function ensureLoginVideoSilent(){
+  const v=$('#loginVid');if(!v)return;
+  const muteNow=()=>{v.muted=true;v.defaultMuted=true;try{v.volume=0}catch(e){}};
+  muteNow();
+  if(!v.dataset.bound){
+    v.dataset.bound='1';
+    v.addEventListener('volumechange',muteNow);
+    v.addEventListener('play',muteNow);
+  }
+  const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{});
+}
+function setLoginBusy(busy){
+  loginBusy=busy;
+  const btn=$('#loginSubmitBtn'),lbl=$('#loginSubmitLbl');
+  if(!btn)return;
+  btn.disabled=busy;
+  btn.classList.toggle('loading',busy);
+  if(lbl)lbl.textContent=busy?'กำลังตรวจสอบข้อมูล...':btn.dataset.idleText||'เข้าสู่ระบบ';
+}
 function loginHtml(m){
-  const st=m==='setup',k=`onkeydown="if(event.key==='Enter')${st?'doSetup()':'doLogin()'}"`;
-  return `<div class="card lg"><img src="${LH}" alt=""><h1>${st?'ตั้งค่าผู้ดูแลระบบ':'เข้าสู่ระบบ'}</h1><div class="sub" style="margin-bottom:16px">${st?'สร้างบัญชีแอดมินคนแรกเพื่อเริ่มใช้งาน':esc(S.co.name)}</div>
-  ${st?'<input id="l_n" placeholder="ชื่อ-นามสกุล">':''}<input id="l_u" placeholder="ชื่อผู้ใช้" autocomplete="username" ${k}><input id="l_p" type="password" placeholder="รหัสผ่าน${st?' (อย่างน้อย 6 ตัว)':''}" autocomplete="${st?'new-password':'current-password'}" ${k}>
-  <div class="err" id="l_e"></div><button class="btn p" style="width:100%" onclick="${st?'doSetup()':'doLogin()'}">${st?'สร้างบัญชีแอดมิน':'เข้าสู่ระบบ'}</button></div>`;
+  const st=m==='setup',k=`onkeydown="if(event.key==='Enter'&&!loginBusy)${st?'doSetup()':'doLogin()'}"`;
+  const alShow=loginAlert&&loginAlert.msg;
+  const alCls=alShow?('lg-alert show '+(loginAlert.type==='warn'?'warn':'err')):'lg-alert';
+  const alHtml=alShow?`<span class="lg-alert-ico">${loginAlert.type==='warn'?'⏱️':'⚠️'}</span><span>${esc(loginAlert.msg)}</span>`:'';
+  const icoUser='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>';
+  const icoLock='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
+  const icoEye='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+  const btnTxt=st?'สร้างบัญชีแอดมิน':'เข้าสู่ระบบ';
+  return `<div class="lg-shell">
+    <section class="lg-hero">
+      <div class="lg-hero-inner">
+        <div class="lg-brand">
+          <img class="lg-brand-logo" src="${LH}" alt="DR.BUSBODY">
+          <div>
+            <div class="lg-brand-title">DR.BUSBODY</div>
+            <div class="lg-brand-sub">ระบบบริหารงานอู่ต่อตัวถัง · เอกสารบัญชี &amp; สต๊อกอะไหล่</div>
+          </div>
+        </div>
+        <div class="lg-vid-card">
+          <div class="lg-vid-fallback"><img src="${LH}" alt="DR.BUSBODY"><span style="font-size:12px">DR.BUSBODY SYSTEM</span></div>
+          <video id="loginVid" autoplay loop muted playsinline preload="auto" disablepictureinpicture>
+            <source src="/login-bg.mp4" type="video/mp4">
+          </video>
+        </div>
+        <div class="lg-hero-foot">
+          <span>🛡️ ป้องกันเซสชันอัตโนมัติ (Idle 60 นาที / สูงสุด 8 ชม.)</span>
+        </div>
+      </div>
+    </section>
+    <section class="lg-main">
+      <div class="lg-card">
+        <div class="lg-head">
+          <h1>${st?'ตั้งค่าผู้ดูแลระบบ':'เข้าสู่ระบบ'}</h1>
+          <div class="sub">${st?'สร้างบัญชีแอดมินคนแรกเพื่อเริ่มใช้งาน':esc(S.co.name)}</div>
+        </div>
+        <div id="loginAlert" class="${alCls}" role="alert">${alHtml}</div>
+        ${st?`<div class="lg-field"><label for="l_n">ชื่อ-นามสกุล</label><div class="lg-inp-wrap"><span class="lg-inp-ico">${icoUser}</span><input id="l_n" placeholder="ชื่อ-นามสกุล" ${k}></div></div>`:''}
+        <div class="lg-field">
+          <label for="l_u">ชื่อผู้ใช้</label>
+          <div class="lg-inp-wrap"><span class="lg-inp-ico">${icoUser}</span><input id="l_u" placeholder="กรอกชื่อผู้ใช้" autocomplete="username" ${k}></div>
+        </div>
+        <div class="lg-field">
+          <label for="l_p">รหัสผ่าน</label>
+          <div class="lg-inp-wrap">
+            <span class="lg-inp-ico">${icoLock}</span>
+            <input id="l_p" class="has-eye" type="password" placeholder="${st?'อย่างน้อย 6 ตัวอักษร':'กรอกรหัสผ่าน'}" autocomplete="${st?'new-password':'current-password'}" ${k}>
+            <button type="button" id="pwEyeBtn" class="lg-eye" onclick="togglePwVis()" aria-label="แสดงรหัสผ่าน" title="แสดง/ซ่อนรหัสผ่าน">${icoEye}</button>
+          </div>
+        </div>
+        <button type="button" id="loginSubmitBtn" class="btn p lg-submit" data-idle-text="${btnTxt}" onclick="${st?'doSetup()':'doLogin()'}">
+          <span class="lg-spin" aria-hidden="true"></span>
+          <span id="loginSubmitLbl">${btnTxt}</span>
+        </button>
+      </div>
+    </section>
+  </div>`;
 }
 async function doLogin(){
-  try{const j=await api('POST','/api/login',{username:$('#l_u').value.trim(),password:$('#l_p').value});me=j.me;last='';await pull();render()}
-  catch(e){$('#l_e').textContent=e.message}
+  if(loginBusy)return;
+  const u=$('#l_u').value.trim(),p=$('#l_p').value;
+  if(!u||!p){showLoginAlert('err','กรุณากรอกชื่อผู้ใช้และรหัสผ่านให้ครบ');return}
+  showLoginAlert();
+  setLoginBusy(true);
+  try{
+    const j=await api('POST','/api/login',{username:u,password:p});
+    me=j.me;loginAlert=null;last='';
+    if(j.session)applySessionMeta(j.session);else sessState={lastActive:Date.now(),absExp:Date.now()+SESS_ABS_MS,lastPing:Date.now()};
+    await pull(true);render();
+  }catch(e){showLoginAlert('err',e.message)}
+  finally{setLoginBusy(false)}
 }
 async function doSetup(){
+  if(loginBusy)return;
   const n=$('#l_n').value.trim(),un=$('#l_u').value.trim().toLowerCase(),pw=$('#l_p').value;
-  if(!n||!un||pw.length<6){$('#l_e').textContent='กรอกให้ครบ และรหัสผ่านอย่างน้อย 6 ตัวอักษร';return}
-  try{const j=await api('POST','/api/setup',{name:n,username:un,password:pw});needSetup=false;me=j.me;last='';await pull();render()}
-  catch(e){$('#l_e').textContent=e.message}
+  if(!n||!un||pw.length<6){showLoginAlert('err','กรอกให้ครบ และรหัสผ่านอย่างน้อย 6 ตัวอักษร');return}
+  showLoginAlert();
+  setLoginBusy(true);
+  try{
+    const j=await api('POST','/api/setup',{name:n,username:un,password:pw});
+    needSetup=false;me=j.me;loginAlert=null;last='';
+    if(j.session)applySessionMeta(j.session);else sessState={lastActive:Date.now(),absExp:Date.now()+SESS_ABS_MS,lastPing:Date.now()};
+    await pull(true);render();
+  }catch(e){showLoginAlert('err',e.message)}
+  finally{setLoginBusy(false)}
 }
 function render(){
   const L=$('#login'),ap=document.querySelector('.app'),bn=$('#bn'),mh=$('#mHeader');
   if(!loaded||!me){
-    ap.style.display='none';bn.style.display='none';if(mh)mh.style.display='none';L.style.display='grid';
+    document.body.classList.add('is-login');
+    ap.style.display='none';bn.style.display='none';if(mh)mh.style.display='none';L.style.display='block';
     const m=!loaded?'wait':needSetup?'setup':'login';
-    if(L.dataset.m!==m){L.dataset.m=m;L.innerHTML=m==='wait'?'<div class="sub">กำลังโหลด…</div>':loginHtml(m)}
+    if(L.dataset.m!==m){
+      L.dataset.m=m;
+      L.innerHTML=m==='wait'?'<div class="sub" style="padding:40px;text-align:center">กำลังโหลด…</div>':loginHtml(m);
+      if(m!=='wait')ensureLoginVideoSilent();
+    }else if(m!=='wait'){
+      if(loginAlert&&loginAlert.msg)showLoginAlert(loginAlert.type,loginAlert.msg);
+      ensureLoginVideoSilent();
+    }
     return;
   }
+  document.body.classList.remove('is-login');
   L.style.display='none';L.dataset.m='';ap.style.display='';bn.style.display='';if(mh)mh.style.display='';
   me=S.users.find(u=>u.id===me.id)||me;
   if(tab==='users'&&!isAdmin())tab='dash';

@@ -211,26 +211,91 @@ function body(req) {
   });
 }
 
-function me(req) {
+const IDLE_TIMEOUT_MS = 60 * 60 * 1000;      // 60 นาที (Sliding Expiration)
+const ABS_TIMEOUT_MS  = 8 * 60 * 60 * 1000;  // 8 ชั่วโมง (Absolute Timeout)
+const sessLastPersist = {};
+const clearCookieHeader = () => `sid=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${SECURE ? '; Secure' : ''}`;
+
+function getSession(req) {
   const m = /(?:^|;\s*)sid=([a-f0-9]+)/.exec(req.headers.cookie || '');
-  if (!m) return null;
-  const s = DB.sessions[m[1]];
-  if (!s || s.exp < Date.now()) return null;
-  return DB.users[s.uid] || null;
+  if (!m) return { user: null, sid: null, s: null, reason: null };
+  const sid = m[1];
+  const s = DB.sessions[sid];
+  if (!s) return { user: null, sid: null, s: null, reason: null };
+  const now = Date.now();
+  const absExp = s.absExp || (s.createdAt ? s.createdAt + ABS_TIMEOUT_MS : s.exp);
+  const idleExp = s.lastActive ? (s.lastActive + IDLE_TIMEOUT_MS) : s.exp;
+  if (now >= absExp) {
+    delete DB.sessions[sid];
+    delete sessLastPersist[sid];
+    persist('sessions', sid, null, true);
+    return { user: null, sid, s: null, reason: 'absolute' };
+  }
+  if (now >= idleExp) {
+    delete DB.sessions[sid];
+    delete sessLastPersist[sid];
+    persist('sessions', sid, null, true);
+    return { user: null, sid, s: null, reason: 'idle' };
+  }
+  const user = DB.users[s.uid] || null;
+  if (!user) {
+    delete DB.sessions[sid];
+    delete sessLastPersist[sid];
+    persist('sessions', sid, null, true);
+    return { user: null, sid, s: null, reason: null };
+  }
+  return { user, sid, s, reason: null };
+}
+
+function touchSession(sessObj) {
+  if (!sessObj || !sessObj.s || !sessObj.sid) return;
+  const now = Date.now();
+  const s = sessObj.s;
+  const absExp = s.absExp || (s.createdAt ? s.createdAt + ABS_TIMEOUT_MS : now + ABS_TIMEOUT_MS);
+  s.createdAt = s.createdAt || (absExp - ABS_TIMEOUT_MS);
+  s.absExp = absExp;
+  s.lastActive = now;
+  s.exp = Math.min(absExp, now + IDLE_TIMEOUT_MS);
+  if (now - (sessLastPersist[sessObj.sid] || 0) >= 30000) {
+    sessLastPersist[sessObj.sid] = now;
+    persist('sessions', sessObj.sid, s);
+  }
+}
+
+function sessionMeta(s) {
+  if (!s) return null;
+  const absExp = s.absExp || (s.createdAt ? s.createdAt + ABS_TIMEOUT_MS : s.exp);
+  const lastActive = s.lastActive || Date.now();
+  return {
+    idleMs: IDLE_TIMEOUT_MS,
+    absMs: ABS_TIMEOUT_MS,
+    lastActive,
+    absExp,
+    idleExp: Math.min(absExp, lastActive + IDLE_TIMEOUT_MS)
+  };
 }
 
 function startSession(res, user) {
   const t = crypto.randomBytes(32).toString('hex');
-  const sess = { uid: user.id, exp: Date.now() + 30 * DAY };
+  const now = Date.now();
+  const sess = { uid: user.id, createdAt: now, lastActive: now, absExp: now + ABS_TIMEOUT_MS, exp: now + IDLE_TIMEOUT_MS };
   DB.sessions[t] = sess;
+  sessLastPersist[t] = now;
   persist('sessions', t, sess);
   for (const k of Object.keys(DB.sessions)) {
-    if (DB.sessions[k].exp < Date.now()) {
+    const sk = DB.sessions[k];
+    const kAbs = sk.absExp || (sk.createdAt ? sk.createdAt + ABS_TIMEOUT_MS : sk.exp);
+    const kIdle = sk.lastActive ? (sk.lastActive + IDLE_TIMEOUT_MS) : sk.exp;
+    if (now >= kAbs || now >= kIdle) {
       delete DB.sessions[k];
+      delete sessLastPersist[k];
       persist('sessions', k, null, true);
     }
   }
-  return { 'Set-Cookie': `sid=${t}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${30 * 86400}${SECURE ? '; Secure' : ''}` };
+  return {
+    headers: { 'Set-Cookie': `sid=${t}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${8 * 3600}${SECURE ? '; Secure' : ''}` },
+    session: sessionMeta(sess)
+  };
 }
 
 // จำกัดการเดารหัสผ่าน: ผิดเกิน 8 ครั้งใน 10 นาที จะถูกบล็อกชั่วคราว
@@ -259,16 +324,21 @@ const nextMoveNo = (type, dateStr) => {
 
 async function api(req, res, url) {
   const ip = TRUST_PROXY ? (req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.headers['x-real-ip'] || req.socket.remoteAddress) : req.socket.remoteAddress;
-  const u = me(req);
+  const sessObj = getSession(req);
+  const u = sessObj.user;
   const parts = url.pathname.split('/').filter(Boolean); // ['api', ...]
   const m = req.method, r = parts[1], id = parts[2];
 
-  if (r === 'status' && m === 'GET')
+  if (r === 'status' && m === 'GET') {
+    const extraHeaders = (!u && sessObj.reason) ? { 'Set-Cookie': clearCookieHeader() } : {};
     return json(res, 200, {
       setup: Object.keys(DB.users).length === 0,
       me: u ? pub(u) : null,
-      storage: USE_SUPABASE ? 'supabase' : 'local'
-    });
+      storage: USE_SUPABASE ? 'supabase' : 'local',
+      session: u ? sessionMeta(sessObj.s) : null,
+      expiredReason: !u ? (sessObj.reason || null) : null
+    }, extraHeaders);
+  }
 
   if (r === 'setup' && m === 'POST') {
     if (Object.keys(DB.users).length) return json(res, 403, { error: 'ตั้งค่าแล้ว' });
@@ -278,7 +348,8 @@ async function api(req, res, url) {
     const salt = uid(), nu = { id: uid(), name: String(b.name).trim(), username, role: 'admin', salt, hash: hashPw(b.password, salt) };
     DB.users[nu.id] = nu;
     persist('users', nu.id, nu);
-    return json(res, 200, { me: pub(nu) }, startSession(res, nu));
+    const started = startSession(res, nu);
+    return json(res, 200, { me: pub(nu), session: started.session }, started.headers);
   }
 
   if (r === 'login' && m === 'POST') {
@@ -286,24 +357,42 @@ async function api(req, res, url) {
     const b = await body(req);
     const nu = Object.values(DB.users).find(x => x.username === String(b.username || '').trim().toLowerCase());
     if (!nu || !safeEq(hashPw(String(b.password || ''), nu.salt), nu.hash)) { fail(ip); return json(res, 401, { error: 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง' }); }
-    return json(res, 200, { me: pub(nu) }, startSession(res, nu));
+    const started = startSession(res, nu);
+    return json(res, 200, { me: pub(nu), session: started.session }, started.headers);
   }
 
   if (r === 'logout' && m === 'POST') {
-    const c = /sid=([a-f0-9]+)/.exec(req.headers.cookie || '');
+    const c = /(?:^|;\s*)sid=([a-f0-9]+)/.exec(req.headers.cookie || '');
     if (c && DB.sessions[c[1]]) {
       delete DB.sessions[c[1]];
+      delete sessLastPersist[c[1]];
       persist('sessions', c[1], null, true);
     }
-    return json(res, 200, { ok: true }, { 'Set-Cookie': 'sid=; HttpOnly; Path=/; Max-Age=0' });
+    return json(res, 200, { ok: true }, { 'Set-Cookie': clearCookieHeader() });
   }
 
-  if (!u) return json(res, 401, { error: 'กรุณาเข้าสู่ระบบ' });
+  if (!u) {
+    if (sessObj.reason) {
+      const msg = sessObj.reason === 'absolute'
+        ? 'เซสชันหมดอายุครบระยะเวลาสูงสุด 8 ชั่วโมง กรุณาเข้าสู่ระบบใหม่'
+        : 'เซสชันหมดอายุเนื่องจากไม่มีการเคลื่อนไหวเกิน 60 นาที';
+      return json(res, 401, { error: msg, reason: sessObj.reason }, { 'Set-Cookie': clearCookieHeader() });
+    }
+    return json(res, 401, { error: 'กรุณาเข้าสู่ระบบ' });
+  }
+
+  const isBgPoll = (r === 'state' && m === 'GET' && url.searchParams.get('bg') === '1');
+  if (!isBgPoll) touchSession(sessObj);
+
+  if (r === 'session' && parts[2] === 'ping' && m === 'POST') {
+    return json(res, 200, { ok: true, session: sessionMeta(sessObj.s) });
+  }
 
   if (r === 'state' && m === 'GET')
     return json(res, 200, {
       docs: Object.values(DB.docs), jobs: Object.values(DB.jobs), cust: Object.values(DB.customers), files: Object.values(DB.files || {}), deposits: Object.values(DB.deposits || {}), parts: Object.values(DB.parts || {}), stockMoves: Object.values(DB.stockMoves || {}), co: DB.company,
-      users: isAdmin(u) ? Object.values(DB.users).map(pub) : []
+      users: isAdmin(u) ? Object.values(DB.users).map(pub) : [],
+      session: sessionMeta(sessObj.s)
     });
 
   if (r === 'stock' && m === 'POST') {
@@ -563,9 +652,48 @@ const server = http.createServer(async (req, res) => {
     await initDB();
     const url = new URL(req.url, 'http://x');
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
-    if (req.method !== 'GET') { res.writeHead(405); return res.end(); }
+    if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
+    if (url.pathname === '/login-bg.mp4') {
+      const vf = path.join(__dirname, 'public', 'login-bg.mp4');
+      let st;
+      try { st = fs.statSync(vf); } catch (e) { res.writeHead(404); return res.end('Not Found'); }
+      const total = st.size;
+      const range = req.headers.range;
+      if (range) {
+        const mRange = /bytes=(\d+)-(\d*)/.exec(range);
+        if (mRange) {
+          const start = parseInt(mRange[1], 10);
+          const end = mRange[2] ? Math.min(parseInt(mRange[2], 10), total - 1) : total - 1;
+          if (start >= total || start > end) {
+            res.writeHead(416, { 'Content-Range': `bytes */${total}` });
+            return res.end();
+          }
+          res.writeHead(206, {
+            'Content-Range': `bytes ${start}-${end}/${total}`,
+            'Accept-Ranges': 'bytes',
+            'Content-Length': (end - start) + 1,
+            'Content-Type': 'video/mp4',
+            'Cache-Control': 'public, max-age=86400',
+            'X-Content-Type-Options': 'nosniff'
+          });
+          if (req.method === 'HEAD') return res.end();
+          return fs.createReadStream(vf, { start, end }).pipe(res);
+        }
+      }
+      res.writeHead(200, {
+        'Content-Type': 'video/mp4',
+        'Content-Length': total,
+        'Accept-Ranges': 'bytes',
+        'Cache-Control': 'public, max-age=86400',
+        'X-Content-Type-Options': 'nosniff'
+      });
+      if (req.method === 'HEAD') return res.end();
+      return fs.createReadStream(vf).pipe(res);
+    }
     const f = path.join(__dirname, 'public', 'index.html');
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'SAMEORIGIN' });
+    const hStat = fs.statSync(f);
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': hStat.size, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'SAMEORIGIN' });
+    if (req.method === 'HEAD') return res.end();
     const stream = fs.createReadStream(f);
     stream.on('error', () => { res.writeHead(404); res.end('Not Found'); });
     stream.pipe(res);
